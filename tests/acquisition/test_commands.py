@@ -44,7 +44,7 @@ class TestBuildRtlSdrCommand:
         assert "-f" in command and command[command.index("-f") + 1] == "137100000"
         assert "-s" in command and command[command.index("-s") + 1] == "1024000"
         assert "-g" in command and command[command.index("-g") + 1] == "40.0"
-        assert command[-1] == "/tmp/out.iq"
+        assert command[-1] == str(Path("/tmp/out.iq"))
 
     def test_nominal_case_sample_count_matches_duration(self):
         command = build_rtl_sdr_command(PARAMS, Path("/tmp/out.iq"))
@@ -71,7 +71,7 @@ class TestBuildHackrfTransferCommand:
         command = build_hackrf_transfer_command(PARAMS, Path("/tmp/out.cs8"))
 
         assert command[0] == "hackrf_transfer"
-        assert "-r" in command and command[command.index("-r") + 1] == "/tmp/out.cs8"
+        assert "-r" in command and command[command.index("-r") + 1] == str(Path("/tmp/out.cs8"))
         assert "-f" in command and command[command.index("-f") + 1] == "137100000"
 
     def test_interop_with_build_recording_filename(self, tmp_path):

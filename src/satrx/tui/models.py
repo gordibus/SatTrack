@@ -208,5 +208,5 @@ KNOWN_SATELLITES: list[FavoriteEntry] = [
     FavoriteEntry(33591, "NOAA 19"),
     FavoriteEntry(25338, "NOAA 15"),
     FavoriteEntry(25544, "ISS (ZARYA)"),
-    FavoriteEntry(43249, "METEOR-M2 4"),
+    FavoriteEntry(59051, "METEOR-M2 4"),
 ]

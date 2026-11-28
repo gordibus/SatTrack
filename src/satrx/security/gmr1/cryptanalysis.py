@@ -24,18 +24,13 @@ import numpy as np
 from numpy.typing import NDArray
 
 from satrx.security.gmr1.a5gmr1 import (
-    _R1_CLOCK_BIT,
     _R1_LEN,
     _R1_TAPS,
-    _R2_CLOCK_BIT,
     _R2_LEN,
     _R2_TAPS,
-    _R3_CLOCK_BIT,
     _R3_LEN,
     _R3_TAPS,
     _A5State,
-    _lfsr_feedback,
-    _majority,
     _run_clock,
 )
 

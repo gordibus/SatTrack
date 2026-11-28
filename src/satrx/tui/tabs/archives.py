@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Optional
 
@@ -114,7 +116,11 @@ class ArchivesTab(Vertical):
             rec = self._selected_record()
             if rec and rec.image_path is not None:
                 try:
-                    subprocess.Popen(["xdg-open", str(rec.image_path)])
+                    if sys.platform == "win32":
+                        os.startfile(rec.image_path)
+                    else:
+                        opener = "open" if sys.platform == "darwin" else "xdg-open"
+                        subprocess.Popen([opener, str(rec.image_path)])
                 except OSError:
                     pass
 

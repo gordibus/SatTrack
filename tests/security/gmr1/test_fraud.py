@@ -2,7 +2,6 @@ import numpy as np
 import pytest
 
 from satrx.security.gmr1.fraud import (
-    FraudAlert,
     SessionRecord,
     analyze_session_log,
     detect_billing_gaps,

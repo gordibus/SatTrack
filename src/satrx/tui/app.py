@@ -3,8 +3,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
-import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -300,7 +299,7 @@ class SatRxCaptureApp(App[None]):
         En mode reel (rotator_port defini) : envoie les trames GOTO toutes les
         _GOTO_INTERVAL_S secondes via le port serie.
         """
-        from satrx.antenna.exos2_backend import ExosIIBackend
+        from satrx.antenna.exos2_backend import ExosIIBackend, avoid_lower_meridian_crossing
 
         log = self.query_one(Log)
 
@@ -331,11 +330,20 @@ class SatRxCaptureApp(App[None]):
         elif self._plan.simulate:
             log.write_line("[SIMULATION] Pointage rotateur (serie desactive)")
 
+        pointing, crossing_s = avoid_lower_meridian_crossing(
+            self._plan.trajectory, self._plan.observer_lat
+        )
+        if crossing_s is not None:
+            log.write_line(
+                f"⚠ Le passage franchit le nord sous le pole a t+{crossing_s:.0f} s : "
+                "suivi limite a la plus longue partie, antenne immobile sur l'autre."
+            )
+
         try:
             while self.phase == "enregistrement":
                 elapsed = self.elapsed_record_s
                 try:
-                    az, el = interpolate_azel(self._plan.trajectory, elapsed)
+                    az, el = interpolate_azel(pointing, elapsed)
                     self.tracking_azel = (az, el)
 
                     if el < 5.0:
@@ -361,7 +369,12 @@ class SatRxCaptureApp(App[None]):
                     await asyncio.sleep(_GOTO_INTERVAL_S)
         finally:
             if use_serial and backend is not None:
-                await asyncio.get_running_loop().run_in_executor(None, backend.disconnect)
+                loop = asyncio.get_running_loop()
+                # Parking vers le pole : arrete le suivi sideral et laisse l'antenne
+                # a moins de 12 h d'AR de toute cible (pas de tour complet au prochain GOTO).
+                result = await loop.run_in_executor(None, backend.park_pole)
+                log.write_line(f"Parking pole -> {result}")
+                await loop.run_in_executor(None, backend.disconnect)
                 log.write_line("Rotateur deconnecte")
 
 

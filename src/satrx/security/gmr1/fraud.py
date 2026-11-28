@@ -19,10 +19,9 @@ devront etre ajustes sur des donnees reelles de production.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
-from numpy.typing import NDArray
 
 from satrx.security.gmr1.constants import GMR1_FRAME_SLOTS
 
@@ -327,7 +326,6 @@ def detect_billing_gaps(
     """
     alerts: list[FraudAlert] = []
     # Grouper les runs de sessions non facturees par abonne
-    from itertools import groupby
 
     by_imsi: dict[int, list[SessionRecord]] = {}
     for r in sorted(records, key=lambda x: (x.imsi_hash, x.frame_num)):
