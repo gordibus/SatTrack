@@ -12,10 +12,19 @@
 - [ ] SHOULD F6 - Reception bande L HRPT (parabole + suivi), haute resolution - Gordibus - `src/satrx/tracking/`, `antenna/`
 - [~] SHOULD F7 - Decodage trame de telemetrie CCSDS - Naywvi - `src/satrx/telemetry/` (moteur d'extraction generique pret : temps CUC + `parse_onboard_time` (structure heure/min/sec/ms confirmee dans le decodeur LRPT reel), extraction de parametres bit a bit avec echelle/offset ; synchro+degroupage deja couverts par F4 ; **APID 70 = telemetrie confirme** (conflit initial resolu par une 3e source), mapping image `METEOR_LRPT_APID_CHANNELS` corrige avec le mapping reel de METEOR-M2 3 (64,65,67))
 - [x] SHOULD F8 - Analyse de securite "clair vs protege" + demonstration - Naywvi - `src/satrx/security/` (classification par entropie de Shannon, demo AES-256-GCM, doc `docs/analyse_securite_f8.md` ; pas encore exerce sur de vraies donnees LRPT/telemetrie decodees, seulement synthetiques)
-- [x] SHOULD F9 - Pointage d'antenne assiste ou motorise - Gordibus - `src/satrx/antenna/` (architecture + 7 STL + BOM + protocole Hamlib serial dans `docs/f9_rotateur/` ; implementation Python `rotator.py` + `serial_backend.py` + `az_el_clamp`/`RotatorController.track_pass` consommant les `TrajectoryPoint` de F2 ; 16 tests verts, mypy/ruff propres. Reste couvert par tests/integration : aller-retour serie reel Arduino, cf. note materiel flip AZ/EL 0-180/0-90 dans le backlog)
+- [x] SHOULD F9 - Pointage d'antenne assiste ou motorise - Gordibus - `src/satrx/antenna/` (architecture + 12 STL + 12 STEP + BOM + protocole Hamlib serial dans `docs/f9_rotateur/` ; implementation Python `rotator.py` + `serial_backend.py` + `az_el_clamp`/`RotatorController.track_pass` consommant les `TrajectoryPoint` de F2 ; `antenna/bandtest.py` (test SNR par bande) + `antenna/profiles.py` (CRUD profils d'antenne JSON) ; tests verts, mypy/ruff propres. Reste couvert par tests/integration : aller-retour serie reel Arduino)
 - [x] COULD F10 - Automatisation de la capture sur passage programme - commun - `src/satrx/acquisition/`, `scripts/`, `src/satrx/tui/` (capture programmee a une heure donnee + TUI cyberpunk en direct via Textual, satellite anime sur trajectoire reelle ; valide par une vraie capture le 16/08)
 - [x] COULD F11 - Tableau de bord de visualisation (images et metadonnees) - commun - `src/satrx/dashboard/` (scan des sidecars de capture + images decodees, rapport HTML statique autonome, images encodees en donnees embarquees), `scripts/generate_dashboard.py` ; teste de bout en bout sur les 4 vraies captures du 16/08/2026
 - [x] COULD F12 - Comparaison avec un reseau resilient (Meshtastic) - commun - `docs/comparaison_reseau_resilient_f12.md` (analyse documentaire/architecturale : topologie diffusion vs maillage, resilience aux pannes, disponibilite temporelle, debit, securite ; aucun materiel Meshtastic teste, explicitement signale comme tel)
+
+## Modules additionnels (integration travaux Nagib - 28/11/2026)
+
+- [x] ADS-B - Reception 1090 MHz, demodulation PPM, decodage Mode S (DF17/18/19), tracker avions - Naywvi - `src/satrx/adsb/` (crc.py, decode.py, demod.py, receiver.py, tracker.py ; 4 modules de tests)
+- [x] GNSS - Acquisition GPS correlateur, carte du ciel, mesure Doppler vs prevu (skyfield) - Naywvi - `src/satrx/gnss/` (acquire.py, sky.py ; 2 modules de tests)
+- [x] Radio - FM+RDS, AM large bande, bande aviation, scanner, jeux de frequences - Naywvi - `src/satrx/radio/` (airband.py, am.py, bands.py, fm.py, frequencies.py, rds.py, receiver.py ; 6 modules de tests)
+- [x] Geostats - Satellites geostationnaires (azimut/elevation fixes, Europe) - Naywvi - `src/satrx/tracking/orbit.py`
+- [x] Categories - Categorisation automatique satellites NORAD (10 categories) - Naywvi - `src/satrx/acquisition/categories.py`
+- [x] Webapp - Interface web React+TypeScript+Vite + backend FastAPI (12 pages, 11 composants, 11 routes API) - commun - `webapp/`
 
 ## Extension bonus - module IoT "SatScan" (palier Could, a engager seulement apres Must/Should valides)
 
