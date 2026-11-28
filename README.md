@@ -14,15 +14,23 @@ programme) en direction du satellite durant le passage.
 - **Détection et réception de signal** : enregistrement IQ via HackRF / RTL-SDR sur
   les fréquences satellite (VHF 137 MHz, L-band 1.6 GHz, bande S/X)
 - **Identification des satellites et de leurs fréquences** : base TLE mise à jour
-  (NOAA, Meteor-M, ISS, etc.), correspondance fréquence ↔ satellite
+  (NOAA, Meteor-M, ISS, géostationnaires), correspondance fréquence ↔ satellite
 - **Prédiction de passage** : heure AOS/LOS, élévation maximale, azimut, correction
   Doppler en temps réel - pour un point GPS donné
 - **Orientation d'antenne automatique** : pilotage d'un rotateur 2 axes AZ/EL via
   Arduino Nano (protocole Hamlib série), avec calcul de trajectoire en direct
 - **Décodage du signal** : démodulation QPSK/OQPSK, synchro trame CCSDS,
   Viterbi K=7 + Reed-Solomon, reconstruction d'image météo (LRPT Meteor-M)
+- **Réception ADS-B** : décodage Mode S (1090 MHz), tracker avions en temps réel,
+  extraction position/vitesse/altitude/ICAO
+- **Réception GNSS/GPS** : acquisition corrélateur, carte du ciel, mesure Doppler
+  satellites GPS, historique de navigation
+- **Radio FM / AM / aviation** : démodulation FM+RDS, AM large bande, bande aviation
+  (118-137 MHz), scanner de fréquences, jeux de fréquences par aéroport (LFPG fourni)
 - **Dashboard TUI** : interface terminal en direct (Textual) - trajectoire animée,
   fréquence, Doppler, état de la capture, images décodées
+- **Interface Web (webapp)** : backend FastAPI + frontend React/TypeScript/Vite,
+  12 pages couvrant passes, capture, ADS-B, GNSS, radio, monture EXOS-II, archives
 - **Analyse de sécurité** : classification signal chiffré/clair par entropie de
   Shannon, démonstration AES-256-GCM, audit protocolaire GMR-1 en environnement lab
 
@@ -50,11 +58,12 @@ environnement lab isolé.
 4. [Démarrage rapide](#démarrage-rapide)
 5. [Modules et fonctionnalités](#modules-et-fonctionnalités)
 6. [TUI Dashboard](#tui-dashboard)
-7. [Pipeline de décodage LRPT](#pipeline-de-décodage-lrpt)
-8. [Analyse de sécurité](#analyse-de-sécurité)
-9. [Tests](#tests)
-10. [État d'avancement](#état-davancement)
-11. [Captures réelles](#captures-réelles)
+7. [Interface Web (webapp)](#interface-web-webapp)
+8. [Pipeline de décodage LRPT](#pipeline-de-décodage-lrpt)
+9. [Analyse de sécurité](#analyse-de-sécurité)
+10. [Tests](#tests)
+11. [État d'avancement](#état-davancement)
+12. [Captures réelles](#captures-réelles)
 
 ---
 
@@ -62,23 +71,33 @@ environnement lab isolé.
 
 ```
 src/satrx/
-  acquisition/        # F1  - enregistrement IQ (HackRF / RTL-SDR)
-  tracking/           # F2  - TLE, prédiction passages, correction Doppler
-  demod/              # F3  - démodulation QPSK/OQPSK, Costas loop, timing recovery
+  acquisition/        # F1  - enregistrement IQ (HackRF / RTL-SDR), catégories satellites
+  tracking/           # F2  - TLE, prédiction passages, correction Doppler, géostationnaires
+  demod/              # F3  - démodulation QPSK/OQPSK, Costas loop, timing recovery, AFSK
   decode/             # F4  - maillons réimplémentés : synchro trame, Viterbi, RS, CCSDS
   image/              # F5  - reconstruction LRPT, composition couleur RGB
+  adsb/               #      - réception ADS-B 1090 MHz, démodulation, décodage Mode S, tracker
+  gnss/               #      - acquisition GPS corrélateur, carte du ciel, mesure Doppler
+  radio/              #      - FM+RDS, AM large bande, bande aviation, scanner, fréquences
+  antenna/            # F9  - rotateur 2 axes Hamlib série + test bande + profils d'antenne
   telemetry/          # F7  - décodage télémétrie CCSDS (temps CUC, paramètres bit à bit)
   security/           # F8  - entropie de Shannon, classification chiffré/clair
     gmr1/             # B8  - audit lab GMR-1 : simulation IQ, GMSK, A5/GMR-1, fraude
   dashboard/          # F11 - rapport HTML statique (images + métadonnées)
-  tui/                # F10 - TUI Textual : capture programmée + dashboard 7 onglets
-    tabs/             # 7 onglets du dashboard
-tests/                # miroir exact de src/satrx/
+  tui/                # F10 - TUI Textual : capture programmée + dashboard onglets
+    tabs/             # onglets du dashboard TUI
+webapp/
+  backend/            #      - API FastAPI (passes, capture, ADS-B, GNSS, radio, monture)
+  frontend/           #      - React + TypeScript + Vite, 12 pages, 11 composants
+tests/                # miroir exact de src/satrx/ (545 tests)
 scripts/              # CLIs : schedule_capture, decode_lrpt, generate_dashboard
 docs/                 # rapports, schémas d'architecture, analyses de sécurité
 data/
   raw/                # enregistrements IQ bruts (non versionnés, .cs8 + .json sidecar)
   processed/          # images décodées, données de télémétrie (non versionnés)
+  frequencies/        # jeux de fréquences par aéroport (lfpg.json, radio.json)
+  antennas.json       # profils d'antenne configurés
+  config.json         # configuration station sol et SDR
 ```
 
 ### Schéma de la chaîne de traitement
@@ -193,6 +212,21 @@ poetry run python scripts/decode_lrpt.py \
   data/raw/20260822T202850Z_METEOR-M2-3_137.700MHz.cs8
 ```
 
+### Interface Web
+
+```bash
+# Backend FastAPI
+cd webapp/backend
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
+
+# Frontend React (dans un autre terminal)
+cd webapp/frontend
+npm install
+npm run dev
+# → http://localhost:5173
+```
+
 ### Dashboard HTML des archives
 
 ```bash
@@ -289,6 +323,43 @@ sans dépendance à une fonction de dérivée analytique non disponible dans sky
   `METEOR_LRPT_APID_CHANNELS` (mapping confirmé : APID 64→canal 1, 65→canal 2, 67→canal 4)
 - `io.py` : `save_image` (PNG via matplotlib)
 
+### ADS-B - Réception 1090 MHz (`adsb/`)
+
+- `crc.py` : CRC-24 Mode S, `is_valid` / `fix_single_bit` (correction mono-bit)
+- `decode.py` : `AdsbMessage`, `parse` (DF17/DF18/DF19 : identification, position CPR,
+  vitesse sol/air, altitude Gillham), `local_position` (décodage CPR local avec référence)
+- `demod.py` : `StreamDemodulator` — démodulation PPM 1090 MHz depuis IQ int8,
+  extraction des bursts 1 µs, détection du préambule, sortie trames bits
+- `receiver.py` : `AdsbReceiver` — boucle de réception, file de trames décodées,
+  `CrlfUndo` (nettoyage flux série Beast/AVR)
+- `tracker.py` : `AircraftTracker` — dictionnaire d'état par ICAO 24 bits,
+  gestion TTL, composition position + vitesse + identification par aéronef
+
+### GNSS / GPS (`gnss/`)
+
+- `acquire.py` : `GnssAcquirer` — acquisition par corrélation croisée IQ sur les
+  31 PRN GPS L1 (1575.42 MHz), détection SNR, mesure de décalage Doppler vs prévu
+  (skyfield `EarthSatellite`), historique par satellite
+- `sky.py` : `GnssSkyMap` — calcul azimut/élévation des satellites GPS visibles à
+  partir des TLE `data/gps_tle.txt`, filtrage par élévation minimale
+
+### Radio FM / AM / aviation (`radio/`)
+
+- `fm.py` : `FmDemodulator` — FM large bande (WFM 200 kHz), décimation 48 kHz audio
+- `rds.py` : `RdsDecoder` — décodage RDS (57 kHz, biphase, CRC, groupes 0A/0B/2A),
+  extraction PS, RT, PI, PTY ; base de noms `data/rds_names.json`
+- `am.py` : `AmDemodulator`, `Mixer`, `Squelch`, `NoiseReducer`, `OutputGain` —
+  AM enveloppe, filtre coupe-bande, réducteur de bruit, gain automatique
+- `airband.py` : `AirbandReceiver` — bande aviation 118-137 MHz,
+  `channel_to_hz` (espacement 25 kHz / 8.33 kHz), détection AM/DSB-SC
+- `bands.py` : constantes de bandes (FM, AM, DAB, bande aviation, L/S-band) avec
+  plages de fréquences, largeur de canal, mode de démodulation par défaut
+- `frequencies.py` : `FrequencySet` — chargement/sauvegarde JSON, recherche par
+  nom/fréquence, fusion de jeux (ex. `data/frequencies/lfpg.json` : fréquences ATIS,
+  Tour, Approche, Sol de l'aéroport Charles-de-Gaulle)
+- `receiver.py` : `RadioReceiver` — boucle générique (FM / AM / airband), injection IQ,
+  extraction audio PCM, gestion du squelch
+
 ### F7 - Télémétrie CCSDS (`telemetry/`)
 
 - `cuc_time.py` : `CucTime`, `decode_cuc_time` (CCSDS Unsegmented Time Code, coarse+fine)
@@ -345,6 +416,29 @@ Findings principaux :
 poetry run python scripts/generate_dashboard.py
 # → data/processed/dashboard.html
 ```
+
+### Suivi orbital étendu (`tracking/orbit.py`)
+
+- `GeoSatellite` — satellite géostationnaire avec azimut/élévation fixes calculés
+  par rapport à la station sol (formule sphérique à partir de la longitude orbitale)
+- `list_geo_satellites` — catalogue de géostationnaires visibles depuis l'Europe
+  (Eutelsat, Astra, Intelsat, SES)
+
+### Profils et test de bande (`antenna/`)
+
+- `bandtest.py` : `BandTester` — test de réception par bande fréquentielle (137 MHz,
+  433 MHz, 868 MHz, 1575 MHz...), mesure SNR par bande sur un fichier IQ court,
+  rapport de compatibilité antenne/fréquence
+- `profiles.py` : `AntennaProfile`, `AntennaProfileManager` — profils d'antenne
+  configurables (gain, polarisation, fréquences couvertes, notes), persistance JSON
+  dans `data/antennas.json`
+
+### Catégories satellites (`acquisition/categories.py`)
+
+- `SatelliteCategory` — 10 catégories (météo, radio-amateur, ISS, navigation,
+  observation Terre, militaire, commercial, scientifique, débris, géostationnaire)
+- `categorize_satellite` — attribution automatique par nom NORAD (expressions régulières)
+- `get_satellites_by_category` — filtrage par catégorie sur une liste TLE
 
 ---
 
@@ -492,6 +586,58 @@ Satellites recommandes pour debuter :
 
 ---
 
+## Interface Web (webapp)
+
+Interface graphique complète pour piloter la station depuis un navigateur.
+
+### Lancement
+
+```bash
+# Backend FastAPI (Python 3.10+)
+cd webapp/backend
+pip install -r requirements.txt       # fastapi + uvicorn
+uvicorn main:app --reload --port 8000
+
+# Frontend React (Node.js 18+)
+cd webapp/frontend
+npm install
+npm run dev
+# → http://localhost:5173 (Vite dev server, proxy vers port 8000)
+```
+
+### Pages disponibles (12)
+
+| Page          | Description                                                        |
+|---------------|--------------------------------------------------------------------|
+| Dashboard     | Vue d'ensemble : prochains passages, état SDR, dernières captures  |
+| Passes        | Prédiction passages 24h, TLE en direct, planification capture      |
+| Planned       | File d'attente des captures planifiées, déclenchement automatique  |
+| Active        | Capture en cours : trajectoire animée, Doppler, barre progression  |
+| Archives      | Historique captures IQ, images décodées, rapport HTML              |
+| Decode        | Décodage LRPT/APT à la demande sur un fichier `.cs8`               |
+| Security      | Analyse entropie, findings B8 GMR-1, classification chiffré/clair  |
+| Aircraft      | Carte ADS-B avions en temps réel (1090 MHz)                        |
+| GPS           | Carte du ciel GPS, acquisition corrélateur, Doppler mesuré vs prévu|
+| Geo           | Satellites géostationnaires (azimut/élévation fixes)               |
+| Radio         | FM+RDS, AM, bande aviation, scanner, jeux de fréquences            |
+| Config        | Station sol, gains SDR, répertoires, détection matériel            |
+
+### Backend FastAPI (`webapp/backend/`)
+
+- `main.py` : routeur principal, CORS, montage des sous-routeurs
+- `passes_api.py` : calcul passages, TLE CelesTrak, planification
+- `capture_api.py` : lancement capture HackRF/RTL-SDR, suivi progression, pipeline LRPT
+- `adsb_service.py` : réception ADS-B 1090 MHz, tracker avions, SSE
+- `gnss_api.py` : acquisition GPS, carte du ciel, historique Doppler
+- `radio_service.py` : FM+RDS, AM, bande aviation, scanner, gestion jeux de fréquences
+- `antennas_api.py` : CRUD profils d'antenne (`data/antennas.json`)
+- `mount_control.py` : pilotage rotateur EXOS-II (Hamlib série)
+- `files_api.py` : navigation `data/raw/`, `data/processed/`, téléchargement
+- `config_api.py` : lecture/écriture `data/config.json`
+- `drivers.py` : détection matériel SDR (HackRF / RTL-SDR)
+
+---
+
 ## Pipeline de décodage LRPT
 
 Ordre réel confirmé par les tests d'intégration et le décodeur de référence
@@ -582,7 +728,7 @@ poetry run mypy src/
 poetry run ruff check .
 ```
 
-**341 tests unitaires** couvrant :
+**545 tests unitaires** couvrant :
 - Cas nominaux, cas limites/erreurs, interopérabilité entre modules
 - Tests de pipeline bout en bout (IQ synthétique → bits → ASM → Viterbi → RS)
 - Tests de non-régression vectorisation numpy (résultats bit à bit identiques
@@ -599,23 +745,27 @@ Règles de test :
 
 ## État d'avancement
 
-| ID  | Fonctionnalité                                   | État      | Responsable  |
-|-----|--------------------------------------------------|-----------|--------------|
-| F1  | Acquisition IQ HackRF / RTL-SDR                  | ✓ complet | commun       |
-| F2  | Suivi orbital + correction Doppler               | ✓ complet | Gordibus        |
-| F3  | Décodage LRPT (maillon réimplémenté)             | ✓ complet | Naywvi        |
-| F4  | Synchro trame + dégroupage CCSDS                 | ✓ complet | Naywvi        |
-| F5  | Reconstruction image LRPT + composition RGB      | ✓ complet | Naywvi        |
-| F6  | Réception bande L HRPT                           | ⚐ backlog | Gordibus        |
-| F7  | Télémétrie CCSDS (moteur générique)              | ✓ complet | Naywvi        |
-| F8  | Analyse de sécurité clair vs protégé             | ✓ complet | Naywvi        |
-| F9  | Pointage d'antenne assisté/motorisé              | ⚐ backlog | Gordibus        |
-| F10 | Capture programmée + TUI live                    | ✓ complet | commun       |
-| F11 | Dashboard HTML de visualisation                  | ✓ complet | commun       |
-| F12 | Comparaison réseau résilient (Meshtastic)        | ✓ complet | commun       |
-| B8  | Audit lab GMR-1 (avec accord opérateur)          | ✓ complet | Naywvi        |
-| B8+ | Décodage sur capture réelle (22/08/2026)         | ⚙ en cours| commun       |
-| B1-7| Module SatScan passif (Rust, après Must/Should)  | ⚐ futur   | -            |
+| ID   | Fonctionnalité                                        | État       | Responsable |
+|------|-------------------------------------------------------|------------|-------------|
+| F1   | Acquisition IQ HackRF / RTL-SDR + catégories          | ✓ complet  | commun      |
+| F2   | Suivi orbital + correction Doppler + géostationnaires | ✓ complet  | Gordibus    |
+| F3   | Décodage LRPT (maillon réimplémenté)                  | ✓ complet  | Naywvi      |
+| F4   | Synchro trame + dégroupage CCSDS                      | ✓ complet  | Naywvi      |
+| F5   | Reconstruction image LRPT + composition RGB           | ✓ complet  | Naywvi      |
+| F6   | Réception bande L HRPT                                | ⚐ backlog  | Gordibus    |
+| F7   | Télémétrie CCSDS (moteur générique)                   | ✓ complet  | Naywvi      |
+| F8   | Analyse de sécurité clair vs protégé                  | ✓ complet  | Naywvi      |
+| F9   | Pointage d'antenne assisté/motorisé (EXOS-II, Hamlib) | ✓ complet  | Gordibus    |
+| F10  | Capture programmée + TUI live                         | ✓ complet  | commun      |
+| F11  | Dashboard HTML de visualisation                       | ✓ complet  | commun      |
+| F12  | Comparaison réseau résilient (Meshtastic)             | ✓ complet  | commun      |
+| B8   | Audit lab GMR-1 (avec accord opérateur)               | ✓ complet  | Naywvi      |
+| B8+  | Décodage sur capture réelle (22/08/2026)              | ⚙ en cours | commun      |
+| ADS-B| Réception 1090 MHz, décodage Mode S, tracker avions   | ✓ complet  | Naywvi      |
+| GNSS | Acquisition GPS, carte du ciel, Doppler               | ✓ complet  | Naywvi      |
+| Radio| FM+RDS, AM, bande aviation, scanner                   | ✓ complet  | Naywvi      |
+| Web  | Interface React+FastAPI (12 pages, 11 composants)     | ✓ complet  | commun      |
+| B1-7 | Module SatScan passif (Rust, après Must/Should)       | ⚐ futur    | -           |
 
 **⚠ Point en attente :**
 La validation de la chaîne de décodage (F3/F4) sur données réelles et la comparaison
