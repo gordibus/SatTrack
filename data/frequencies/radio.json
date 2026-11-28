@@ -1,0 +1,15 @@
+{
+  "id": "radio",
+  "name": "Radio",
+  "source": "",
+  "builtin": false,
+  "entries": [
+    {
+      "id": "f09982d8",
+      "channel": "89,900",
+      "role": "autre",
+      "label": "TSF JAZZ",
+      "mode": "wfm"
+    }
+  ]
+}

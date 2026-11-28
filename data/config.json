@@ -1,0 +1,15 @@
+{
+  "station_name": "Aulnay-sous-Bois",
+  "latitude_deg": 48.93333333333333,
+  "longitude_deg": 2.5,
+  "elevation_m": 50.0,
+  "default_lna_gain_db": 32.0,
+  "default_vga_gain_db": 30.0,
+  "default_amplifier": false,
+  "default_sample_rate_msps": 2.048,
+  "ppm_correction": -9,
+  "tle_refresh_hours": 24,
+  "raw_dir": "data/raw",
+  "processed_dir": "data/processed",
+  "rotator_port": "COM3"
+}

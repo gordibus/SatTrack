@@ -87,6 +87,7 @@ class ActiveTab(Vertical):
         self._config = config
         self._raw_dir = raw_dir
         self._trajectory: list[TrajectoryPoint] = []
+        self._satellite: Any = None
         self._task_active: bool = False
 
     def compose(self) -> ComposeResult:
@@ -130,6 +131,7 @@ class ActiveTab(Vertical):
         self._rotator_azel = None
         self._rotator_msg = ""
         self._task_active = True
+        self._satellite = None
         self._trajectory = self._compute_trajectory(task)
         sky = self.query_one("#sky-active", SatelliteSkyWidget)
         sky._trajectory = self._trajectory
@@ -143,6 +145,10 @@ class ActiveTab(Vertical):
             self._run_tracking_worker(task)
 
     def _compute_trajectory(self, task: ScheduledTask) -> list[TrajectoryPoint]:
+        self._satellite, trajectory = self._load_trajectory(task)
+        return trajectory
+
+    def _load_trajectory(self, task: ScheduledTask) -> tuple[Any, list[TrajectoryPoint]]:
         try:
             from skyfield.api import load as sf_load
             from satrx.tracking.passes import compute_trajectory
@@ -158,9 +164,9 @@ class ActiveTab(Vertical):
             )
             sat = fetch_tle_celestrak(task.norad_id, timeout_s=8.0)
             t_start = ts.from_datetime(task.start_utc)
-            return compute_trajectory(sat, station, t_start, task.duration_s, n_samples=120)
+            return sat, compute_trajectory(sat, station, t_start, task.duration_s, n_samples=120)
         except Exception:
-            return []
+            return None, []
 
     def _tick(self) -> None:
         task = self._current_task
@@ -174,11 +180,15 @@ class ActiveTab(Vertical):
         self._refresh_panels(task)
 
     def _update_doppler(self, task: ScheduledTask) -> None:
+        # Reutilise le TLE charge au demarrage de la tache : un fetch CelesTrak par
+        # seconde gelerait l'interface et ferait bannir l'IP.
+        sat = self._satellite
+        if sat is None:
+            return
         try:
             from skyfield.api import load as sf_load
             from satrx.tracking.doppler import doppler_shift_hz
             from satrx.tracking.station import GroundStation
-            from satrx.tracking.tle import fetch_tle_celestrak
 
             ts = sf_load.timescale()
             station = GroundStation(
@@ -187,7 +197,6 @@ class ActiveTab(Vertical):
                 longitude_deg=self._config.longitude_deg,
                 elevation_m=self._config.elevation_m,
             )
-            sat = fetch_tle_celestrak(task.norad_id, timeout_s=3.0)
             t_now = ts.from_datetime(datetime.now(timezone.utc))
             nominal = task.center_freq_hz + 200_000.0
             self._doppler_hz = doppler_shift_hz(sat, station, t_now, nominal)
@@ -285,12 +294,22 @@ class ActiveTab(Vertical):
         toutes les _GOTO_INTERVAL_S secondes en interpolant AZ/EL sur la
         trajectoire calculee. S'arrete quand la tache n'est plus active.
         """
-        from satrx.antenna.exos2_backend import ExosIIBackend
+        from satrx.antenna.exos2_backend import ExosIIBackend, avoid_lower_meridian_crossing
 
         log = self.query_one(Log)
         port = self._config.rotator_port
         if not port:
             return
+
+        pointing, crossing_s = avoid_lower_meridian_crossing(
+            self._trajectory, self._config.latitude_deg
+        )
+        if crossing_s is not None:
+            log.write_line(
+                f"⚠ Le passage franchit le nord sous le pole a t+{crossing_s:.0f} s : "
+                "la monture devrait y faire un tour complet. Suivi limite a la plus "
+                "longue partie du passage, antenne immobile sur l'autre."
+            )
 
         backend = ExosIIBackend(
             port,
@@ -310,9 +329,9 @@ class ActiveTab(Vertical):
         try:
             while self._task_active and self._current_task is task:
                 elapsed = self._elapsed_s
-                if self._trajectory:
+                if pointing:
                     try:
-                        az, el = interpolate_azel(self._trajectory, elapsed)
+                        az, el = interpolate_azel(pointing, elapsed)
                         self._rotator_azel = (az, el)
                         if el >= 5.0:
                             cmd = f"AZ{az:.1f} EL{el:.1f}"
@@ -328,8 +347,15 @@ class ActiveTab(Vertical):
                         log.write_line(f"✖ Tracking : {exc}")
                 await asyncio.sleep(_GOTO_INTERVAL_S)
         finally:
-            await loop.run_in_executor(None, backend.disconnect)
-            log.write_line("Rotateur deconnecte")
+            # Parking systematique vers le pole : sans cela la monture reste en suivi
+            # sideral, et depuis le pole le prochain GOTO ne fait jamais de tour complet.
+            try:
+                log.write_line("Parking vers le pole (nord, hauteur = latitude)")
+                result = await loop.run_in_executor(None, backend.park_pole)
+                log.write_line(f"Parking pole -> {result}")
+            finally:
+                await loop.run_in_executor(None, backend.disconnect)
+                log.write_line("Rotateur deconnecte")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "btn-decode-after":

@@ -5,7 +5,6 @@ import numpy as np
 import pytest
 
 from satrx.security.gmr1.constants import (
-    GMR1_BURST_KEYSTREAM_BITS,
     GMR1_FRAME_SLOTS,
     GMR1_NB_ACTIVE_BITS,
     GMR1_SYM_RATE,

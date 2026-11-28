@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import pytest
 
 from satrx.acquisition.satellite_catalog import (
     CATALOG,

@@ -1,0 +1,150 @@
+{
+  "id": "lfpg",
+  "name": "Paris-Charles de Gaulle",
+  "source": "SIA, AIP LFPG (amendement 06/26, juin 2026) — préparé par SatRX",
+  "builtin": true,
+  "entries": [
+    {
+      "id": "lfpg-0",
+      "channel": "128.230",
+      "role": "atis",
+      "label": "ATIS De Gaulle (FR)"
+    },
+    {
+      "id": "lfpg-1",
+      "channel": "127.130",
+      "role": "atis",
+      "label": "ATIS De Gaulle (EN)"
+    },
+    {
+      "id": "lfpg-2",
+      "channel": "121.840",
+      "role": "prevol",
+      "label": "Prévol"
+    },
+    {
+      "id": "lfpg-3",
+      "channel": "121.730",
+      "role": "prevol",
+      "label": "Prévol"
+    },
+    {
+      "id": "lfpg-4",
+      "channel": "121.610",
+      "role": "sol",
+      "label": "Sol nord"
+    },
+    {
+      "id": "lfpg-5",
+      "channel": "121.780",
+      "role": "sol",
+      "label": "Sol nord"
+    },
+    {
+      "id": "lfpg-6",
+      "channel": "121.810",
+      "role": "sol",
+      "label": "Sol sud"
+    },
+    {
+      "id": "lfpg-7",
+      "channel": "121.980",
+      "role": "sol",
+      "label": "Sol sud"
+    },
+    {
+      "id": "lfpg-8",
+      "channel": "119.255",
+      "role": "tour",
+      "label": "Tour pistes 09/27"
+    },
+    {
+      "id": "lfpg-9",
+      "channel": "123.605",
+      "role": "tour",
+      "label": "Tour pistes 09/27"
+    },
+    {
+      "id": "lfpg-10",
+      "channel": "120.905",
+      "role": "tour",
+      "label": "Tour pistes 08/26"
+    },
+    {
+      "id": "lfpg-11",
+      "channel": "118.655",
+      "role": "tour",
+      "label": "Tour pistes 08/26"
+    },
+    {
+      "id": "lfpg-12",
+      "channel": "121.155",
+      "role": "app_arr",
+      "label": "Approche arrivées (VEBEK)"
+    },
+    {
+      "id": "lfpg-13",
+      "channel": "125.830",
+      "role": "app_arr",
+      "label": "Approche arrivées (OKIPA, BANOX)"
+    },
+    {
+      "id": "lfpg-14",
+      "channel": "118.155",
+      "role": "app_arr",
+      "label": "Approche arrivées (OKIPA, BANOX)"
+    },
+    {
+      "id": "lfpg-15",
+      "channel": "124.355",
+      "role": "app_dep",
+      "label": "Approche départs"
+    },
+    {
+      "id": "lfpg-16",
+      "channel": "131.205",
+      "role": "app_dep",
+      "label": "Approche départs"
+    },
+    {
+      "id": "lfpg-17",
+      "channel": "133.380",
+      "role": "app_dep",
+      "label": "Approche départs"
+    },
+    {
+      "id": "lfpg-18",
+      "channel": "119.855",
+      "role": "transit",
+      "label": "Transit Le Bourget / Pontoise"
+    },
+    {
+      "id": "lfpg-19",
+      "channel": "120.655",
+      "role": "secours",
+      "label": "Secours"
+    },
+    {
+      "id": "lfpg-20",
+      "channel": "119.630",
+      "role": "secours",
+      "label": "Secours"
+    },
+    {
+      "id": "lfpg-21",
+      "channel": "125.330",
+      "role": "secours",
+      "label": "Secours"
+    },
+    {
+      "id": "lfpg-22",
+      "channel": "126.580",
+      "role": "secours",
+      "label": "Secours approche"
+    }
+  ],
+  "airport": {
+    "lat": 49.0097,
+    "lon": 2.5479
+  }
+}
